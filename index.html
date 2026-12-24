@@ -19,6 +19,7 @@
     .bar {height:17px; overflow:hidden; border:3px solid; border-radius:11px 6px 12px 7px; transform:rotate(-.6deg)}
     #fill {height:100%; width:0; background:#efbc41; transition:width .15s linear}
     #tip {color:#625d63; margin-top:1rem}
+    #transfer {min-height:1.5em;margin:.55em 0 0;color:#625d63;font-variant-numeric:tabular-nums;font-size:.92rem}
     button {padding:.72rem 1.6rem; border:0; border-radius:24px; background:#201d20; color:white; font:inherit; font-weight:750; cursor:pointer}
     button:hover {background:#574355}
     [hidden] {display:none!important}
@@ -65,13 +66,14 @@
   </style>
 </head>
 <body>
-  <canvas id="canvas" tabindex="0" aria-label="Lazy Tale. WASD — ходить, E — действие, I — Кармашки, Esc — меню."></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="Lazy Tale. Стрелки или WASD — ходить, E — действие, I — Кармашки, Esc — меню."></canvas>
   <section id="status">
     <main>
       <img src="index.png" alt="">
       <h1 id="message" aria-live="polite">Загрузка игры…</h1>
-      <div class="bar" id="bar"><div id="fill"></div></div>
-      <p id="tip">WASD — движение · E — действие<br>I — Кармашки · Esc — меню</p>
+      <div class="bar" id="bar" role="progressbar" aria-label="Загрузка игры" aria-valuenow="0"><div id="fill"></div></div>
+      <p id="transfer"></p>
+      <p id="tip">Стрелки или WASD — движение · E — действие<br>I — Кармашки · Esc — меню</p>
       <button id="retry" hidden>Повторить</button>
       <noscript>Для запуска игры нужен JavaScript.</noscript>
     </main>
@@ -102,18 +104,27 @@
   </div>
   <script src="index.js"></script>
   <script>
-    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":31426092,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const bundles = {"index.wasm":[{"src":"ffe211aebb34c26021e1.bin","bytes":5242880},{"src":"f8cebd762916c87a4b1c.bin","bytes":4321739}],"index.pck":[{"src":"afda7b915fb25397058f.bin","bytes":5242880},{"src":"a4380ea178392cfc7875.bin","bytes":5242880},{"src":"999507ecd6c04a6886e1.bin","bytes":5242880},{"src":"fd5e6947a57cd034e402.bin","bytes":5242880},{"src":"6c01785b0581ff803073.bin","bytes":5242880},{"src":"0a27178a369f7ffc8339.bin","bytes":1798564}]};
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10763880,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const bundles = {"index.wasm":[{"src":"409edccec51bdf28f1eb.bin","bytes":2097152},{"src":"0375bca43159b4938f1b.bin","bytes":2097152},{"src":"1b91acda2beb5cb54b9e.bin","bytes":2097152},{"src":"cbcb4691b70d9aa04437.bin","bytes":2097152},{"src":"8d0f47cb06c7f3196434.bin","bytes":1176011}],"index.pck":[{"src":"b95725546d126abf8124.bin","bytes":2097152},{"src":"4f08e8688c39f0d5b710.bin","bytes":2097152},{"src":"c03d74b8b11d8540f6fd.bin","bytes":2097152},{"src":"59a307c32fc86ec77bd4.bin","bytes":1148888}]};
+    const tramFiles = {"tram_track_1.mp3":{"bytes":6153281,"parts":[{"src":"62ad7989b1907b09ceeb.bin","bytes":2097152},{"src":"c75f230fc5cb6c2a3a42.bin","bytes":2097152},{"src":"369655556601910200c9.bin","bytes":1899991}]},"tram_track_2.mp3":{"bytes":5788828,"parts":[{"src":"53698aa2832f274a3007.bin","bytes":2097152},{"src":"92fd16604563b2f5a769.bin","bytes":2097152},{"src":"24a604e435b6bb129767.bin","bytes":1593163}]},"tram_track_3.mp3":{"bytes":8719717,"parts":[{"src":"dac3d0f0422e806612e4.bin","bytes":2097152},{"src":"ead18425f81658c05cf9.bin","bytes":2097152},{"src":"6e951dca69910bef2889.bin","bytes":2097152},{"src":"6494c09b9306f12a3eab.bin","bytes":2097152},{"src":"9d96f47bac778d507c13.bin","bytes":304360}]}};
     const overlay = document.getElementById('status');
     const message = document.getElementById('message');
     const retry = document.getElementById('retry');
     const progress = document.getElementById('fill');
+    const transfer = document.getElementById('transfer');
     const tip = document.getElementById('tip');
     const canvas = document.getElementById('canvas');
     const sizes = new Map();
-    const failedBundles = new Map();
+    const retrying = new Set();
+    const startupFiles = new Map();
     const total = bundles ? Object.values(bundles).flat().reduce((n, item) => n + item.bytes, 0) : 0;
     let failed = false;
+    let loadedBytes = 0, lastData = performance.now(), redraw = 0;
+    canvas.addEventListener('keydown', event => {
+      if (event.key.startsWith('Arrow') && !event.altKey && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+      }
+    });
 
     // Keep multi-touch gameplay separate from Godot's tap-to-click menu input.
     (() => {
@@ -219,40 +230,114 @@
     function displayProgress(loaded, length) {
       if (!length || failed) return;
       const pct = Math.min(100, Math.floor(100 * loaded / length));
-      progress.style.width = pct + '%';
-      message.textContent = pct >= 100 ? 'Запускаем игру…' : 'Загрузка игры · ' + pct + '%';
+      progress.style.width = Math.min(100, 100 * loaded / length) + '%';
+      progress.parentElement.setAttribute('aria-valuenow', pct);
+      const heading = pct === 100 ? 'Запускаем игру…' : 'Загрузка игры · ' + pct + '%';
+      if (message.textContent !== heading) message.textContent = heading;
+      const mb = bytes => (bytes / 1e6).toFixed(1).replace('.', ',');
+      const status = retrying.size ? 'Повторяем загрузку…' :
+        (performance.now() - lastData > 6000 && pct < 100 ? 'Ждём данные…' : '');
+      transfer.textContent = mb(loaded) + ' из ' + mb(length) + ' МБ' + (status ? ' · ' + status : '');
     }
 
-    // Only used by the packaged static build. Each chunk is smaller than the host file limit.
-    async function downloadPart(part) {
-      // Re-fetch just the failed chunk, bypassing a potentially truncated cached reply.
+    function updateProgress() {
+      if (redraw) return;
+      redraw = requestAnimationFrame(() => {
+        redraw = 0;
+        displayProgress(loadedBytes, total);
+      });
+    }
+
+    function received(part, bytes) {
+      lastData = performance.now();
+      // Retried bytes count only once, even after a truncated response.
+      const prior = sizes.get(part.src) || 0;
+      if (bytes > prior) {
+        sizes.set(part.src, bytes);
+        loadedBytes += bytes - prior;
+      }
+      retrying.delete(part.src);
+      updateProgress();
+    }
+
+    async function downloadPart(part, startup = true) {
       for (let attempt = 0; ; attempt++) {
+        const controller = new AbortController();
+        // A slow but active connection must be allowed to finish.
+        let timer;
+        const arm = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => controller.abort(), 45000);
+        };
         try {
-          const response = await fetch(part.src, {cache: attempt ? 'reload' : 'default'});
+          arm();
+          const response = await fetch(part.src, {
+            signal:controller.signal, cache:attempt ? 'reload' : 'default'
+          });
           if (!response.ok) throw Error('HTTP ' + response.status + ' ' + part.src);
-          const data = await response.arrayBuffer();
-          if (data.byteLength !== part.bytes) throw Error('Incomplete file ' + part.src);
-          sizes.set(part.src, data.byteLength);
-          displayProgress([...sizes.values()].reduce((a,b) => a+b, 0), total);
+          const data = new Uint8Array(part.bytes);
+          const reader = response.body.getReader();
+          let offset = 0;
+          while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;
+            arm();
+            data.set(value, offset);
+            offset += value.byteLength;
+            if (startup) received(part, Math.min(offset, part.bytes - 1));
+          }
+          if (offset !== part.bytes) throw Error('Incomplete file ' + part.src);
+          if (window.crypto?.subtle) {
+            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+            const id = Array.from(hash.subarray(0, 10), b => b.toString(16).padStart(2, '0')).join('');
+            if (part.src !== id + '.bin') throw Error('Damaged file ' + part.src);
+          }
+          if (startup) received(part, offset);
           return data;
         } catch (error) {
+          controller.abort();
           if (attempt >= 2 || failed) throw error;
+          if (startup) {
+            retrying.add(part.src);
+            updateProgress();
+          }
           await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        } finally {
+          clearTimeout(timer);
         }
       }
     }
 
+    async function compressedFile(parts, startup) {
+      return new Blob(await Promise.all(parts.map(part => downloadPart(part, startup))));
+    }
+
+    function unzip(blob, type = 'application/octet-stream') {
+      const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream, {headers:{'Content-Type':type}});
+    }
+
     async function downloadGameResource(file) {
       if (!bundles || !Object.hasOwn(bundles, file)) return fetch(file);
-      // Godot also retries whole files. Keep the per-chunk retry budget across those calls.
-      if (failedBundles.has(file)) throw failedBundles.get(file);
-      const parts = await Promise.all(bundles[file].map(downloadPart)).catch(error => {
-        failedBundles.set(file, error);
-        throw error;
-      });
-      const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
-      return new Response(stream, {headers:{'Content-Type':file.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
+      return unzip(startupFiles.get(file), file.endsWith('.wasm') ? 'application/wasm' : undefined);
     }
+
+    // Only the chosen ride track is needed. It never blocks starting a day.
+    if (tramFiles) window.SychTram = {
+      async prepare(name, ready) {
+        let data;
+        try {
+          const track = tramFiles[name];
+          data = await unzip(await compressedFile(track.parts, false)).arrayBuffer();
+          if (data.byteLength !== track.bytes) throw Error('Incomplete track');
+        } catch (error) {
+          console.warn('Не удалось загрузить трек трамвая', error);
+          ready(null);
+          return;
+        }
+        ready(data);
+      }
+    };
 
     function fail(title, explanation) {
       if (failed) return;
@@ -260,6 +345,7 @@
       message.textContent = title;
       document.getElementById('bar').hidden = true;
       tip.textContent = explanation;
+      transfer.hidden = true;
       retry.hidden = false;
       retry.onclick = () => location.reload();
     }
@@ -273,15 +359,30 @@
       }
       const engine = new Engine(config);
       canvas.addEventListener('contextmenu', event => event.preventDefault());
-      const watchdog = setTimeout(() => fail('Загрузка затянулась', 'Проверьте соединение и попробуйте ещё раз.'), 180000);
+      if (bundles) updateProgress();
+      const watchdog = setInterval(() => {
+        if (bundles && performance.now() - lastData > 6000) updateProgress();
+        if (performance.now() - lastData > 180000) {
+          fail('Загрузка затянулась', 'Проверьте соединение и попробуйте ещё раз.');
+          clearInterval(watchdog);
+        }
+      }, 1000);
       try {
+        // The 4.8 Web template does not propagate failed WASM requests to startGame().
+        // Own both transfers here so an exhausted retry always reaches the retry screen.
+        if (bundles) {
+          await Promise.all(Object.entries(bundles).map(async ([name, parts]) => {
+            startupFiles.set(name, await compressedFile(parts, true));
+          }));
+        }
         await engine.startGame({onProgress: (done, length) => {
-          if (!bundles) displayProgress(done, length);
+          if (!bundles) { lastData = performance.now(); displayProgress(done, length); }
         }});
         overlay.remove();
         canvas.focus();
       } finally {
-        clearTimeout(watchdog);
+        startupFiles.clear();
+        clearInterval(watchdog);
       }
     }
     boot().catch(err => {
