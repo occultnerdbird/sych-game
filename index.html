@@ -1,220 +1,294 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>sych</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
-
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
-
-#canvas {
-	display: block;
-}
-
-#canvas:focus {
-	outline: none;
-}
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=contain">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Lazy Tale · Сычь</title>
+  <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; overflow:hidden; background:#fff; color:#201d20; font: 1rem/1.5 system-ui,sans-serif}
+    canvas {display:block; border:0; outline:0; touch-action:none}
+    #status {position:fixed; inset:0; display:grid; place-items:center; background:#fffdf9}
+    main {width:min(86vw,410px); text-align:center}
+    img {width:auto; height:clamp(95px,29vh,235px); max-width:80%; object-fit:contain; transform:rotate(-4deg)}
+    h1 {font-size:clamp(1.35rem,3vw,1.8rem); margin:1.2rem 0 .85rem; line-height:1.2; letter-spacing:-.03em}
+    .bar {height:17px; overflow:hidden; border:3px solid; border-radius:11px 6px 12px 7px; transform:rotate(-.6deg)}
+    #fill {height:100%; width:0; background:#efbc41; transition:width .15s linear}
+    #tip {color:#625d63; margin-top:1rem}
+    button {padding:.72rem 1.6rem; border:0; border-radius:24px; background:#201d20; color:white; font:inherit; font-weight:750; cursor:pointer}
+    button:hover {background:#574355}
+    [hidden] {display:none!important}
+    html,body {overscroll-behavior:none}
+    body.touch {background:#17151b; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+    /* A stale landscape canvas must not expand the layout viewport on rotation. */
+    body.touch canvas {position:fixed;inset:0;max-width:100%;max-height:100%}
+    #turn {position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#fffaf0;color:#28212a}
+    #turn img {height:min(32vh,62vw)}
+    #turn svg {width:80px;display:block;margin:20px auto 0}
+    #turn p {max-width:22em;margin:.75em auto;color:#625566}
+    #pad {position:fixed;inset:0;touch-action:none;z-index:2;--unit:min(1vh,.56vw,7.5px);
+      --paper:#fff6e2;--ink:#221c26;--gold:#ffda78;
+      -webkit-tap-highlight-color:transparent;user-select:none;overflow:hidden}
+    @supports (height:1dvh) {#pad {--unit:min(1dvh,.56vw,7.5px)}}
+    #pad > * {position:absolute}
+    #pad button {display:grid;place-items:center;min-height:44px;min-width:44px;padding:0;
+      width:calc(13 * var(--unit));aspect-ratio:1;background:rgba(38,30,40,.83);
+      color:var(--paper);border:2px solid currentColor;border-radius:49% 53% 46% 52%;
+      box-shadow:0 2px 0 1px #211b24aa,0 0 0 1px #211b2477;touch-action:none}
+    #pad svg {display:block;width:60%;fill:none;stroke:currentColor;stroke-width:2.6;
+      stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+    #pad button.pressed {transform:scale(.91);background:#51394b}
+    #pause {left:calc(4 * var(--unit));top:calc(3.5 * var(--unit))}
+    #bag {left:calc(7 * var(--unit) + max(44px,13 * var(--unit)));top:calc(3.5 * var(--unit))}
+    #pad #act {right:calc(5 * var(--unit));bottom:calc(14 * var(--unit));
+      width:calc(19 * var(--unit));min-width:54px;color:var(--paper);background:#332938cb}
+    #pad #act.ready {color:var(--ink);background:var(--gold);box-shadow:0 0 0 3px var(--paper),0 4px 0 3px var(--ink)}
+    #pad #act svg {width:68%;stroke-width:2.25}
+    #pad #jump {right:max(77px,26.5 * var(--unit));bottom:calc(6 * var(--unit));width:calc(15 * var(--unit))}
+    #stick {width:calc(31 * var(--unit));height:calc(31 * var(--unit));left:calc(5.5 * var(--unit));
+      bottom:calc(6 * var(--unit));border:2px solid #fff6e2cb;border-radius:51% 47% 50% 49%;
+      background:rgba(39,29,39,.43);box-shadow:0 1px 0 2px #211b2477;pointer-events:none}
+    #stick svg {color:var(--paper);width:100%;height:100%;stroke-width:3.2}
+    #knob {position:absolute;inset:27%;border:2px solid var(--ink);background:var(--paper);
+      border-radius:48% 52% 46% 51%;box-shadow:0 2px 0 1px #221c26b0}
+    #stick.moving #knob {background:var(--gold)}
+    @media (max-height:490px) {
+      #status img {height:27vh}
+      #status h1 {margin:.3em 0;font-size:1.16rem}
+      #tip {margin:.55rem 0;font-size:.88rem}
+      .bar {height:12px;border-width:2px}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="Lazy Tale. WASD — ходить, E — действие, I — Кармашки, Esc — меню."></canvas>
+  <section id="status">
+    <main>
+      <img src="index.png" alt="">
+      <h1 id="message" aria-live="polite">Загрузка игры…</h1>
+      <div class="bar" id="bar"><div id="fill"></div></div>
+      <p id="tip">WASD — движение · E — действие<br>I — Кармашки · Esc — меню</p>
+      <button id="retry" hidden>Повторить</button>
+      <noscript>Для запуска игры нужен JavaScript.</noscript>
+    </main>
+  </section>
+  <section id="turn" hidden>
+    <main>
+      <img src="index.png" alt="">
+      <svg viewBox="0 0 90 60" fill="none" stroke="#28212a" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" aria-hidden="true">
+        <rect x="14" y="19" width="62" height="34" rx="6" fill="#ffda78" transform="rotate(-5 45 36)"/>
+        <path d="M66 31v6M20 14Q41 -3 68 10M59 1l10 9-13 3"/>
+      </svg>
+      <h1>Поверните телефон</h1>
+      <p>Для игры нужен горизонтальный экран.</p>
+    </main>
+  </section>
+  <div id="pad" hidden aria-label="Управление Сычом">
+    <button id="pause" aria-label="Пауза"><svg viewBox="0 0 32 32"><path d="M10 6l-.6 20M22 6v20" stroke-width="5"/></svg></button>
+    <button id="bag" aria-label="Кармашки"><svg viewBox="0 0 32 32"><path d="M12 7V5c0-4 8-4 8 0v2M5 26l1-12c1-10 19-11 20 0l1 12q0 3-4 3H9q-4 0-4-3ZM10 24v-6h12v6M19 18v2M13 12h6"/></svg></button>
+    <div id="stick" role="img" aria-label="Стик движения">
+      <svg viewBox="0 0 100 100"><path d="M43 14l7-6 7 6M86 43l6 7-6 7M43 86l7 6 7-6M14 43l-6 7 6 7"/></svg>
+      <div id="knob"></div>
+    </div>
+    <button id="jump" aria-label="Прыжок"><svg viewBox="0 0 32 32"><path d="M6 15 16 4l10 11M16 5v18M6 28l20-1" stroke-width="3.5"/></svg></button>
+    <button id="act" aria-label="Действие"><svg viewBox="0 0 44 44">
+      <path d="M15 22 12 9c-.9-4 4.1-5.3 5.2-1l3 11-2-14c-.3-4 5-4 5.4 0l2 13-.3-12c-.1-3.5 4.9-3.7 5.2.2l.8 13.3 1-9c.4-3.2 5-3 5 .4l-.5 14.8q-.1 10-7.5 14l-11 .9Q14 39 11 34L4 23c-2-4 2-6 5-3l7 6Z"/>
+      <path d="M16 26q6-3 9 4M20 36l8-.6"/>
+    </svg></button>
+  </div>
+  <script src="index.js"></script>
+  <script>
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":31426092,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const bundles = {"index.wasm":[{"src":"ffe211aebb34c26021e1.bin","bytes":5242880},{"src":"f8cebd762916c87a4b1c.bin","bytes":4321739}],"index.pck":[{"src":"afda7b915fb25397058f.bin","bytes":5242880},{"src":"a4380ea178392cfc7875.bin","bytes":5242880},{"src":"999507ecd6c04a6886e1.bin","bytes":5242880},{"src":"fd5e6947a57cd034e402.bin","bytes":5242880},{"src":"6c01785b0581ff803073.bin","bytes":5242880},{"src":"0a27178a369f7ffc8339.bin","bytes":1798564}]};
+    const overlay = document.getElementById('status');
+    const message = document.getElementById('message');
+    const retry = document.getElementById('retry');
+    const progress = document.getElementById('fill');
+    const tip = document.getElementById('tip');
+    const canvas = document.getElementById('canvas');
+    const sizes = new Map();
+    const failedBundles = new Map();
+    const total = bundles ? Object.values(bundles).flat().reduce((n, item) => n + item.bytes, 0) : 0;
+    let failed = false;
 
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
+    // Keep multi-touch gameplay separate from Godot's tap-to-click menu input.
+    (() => {
+      const coarse = matchMedia('(pointer:coarse)').matches;
+      const enabled = coarse || (navigator.maxTouchPoints > 0 && matchMedia('(hover:none)').matches);
+      const pad = document.getElementById('pad'), turn = document.getElementById('turn');
+      const stick = document.getElementById('stick'), knob = document.getElementById('knob');
+      const act = document.getElementById('act');
+      let send = null, move = null, look = null;
+      const buttons = new Map();
+      const state = window.SychTouch = {
+        enabled, portrait:false, playing:false,
+        connectGame(fn) { send = fn; },
+        showPad(visible, ready) {
+          state.playing = visible;
+          pad.hidden = !visible || state.portrait;
+          if (pad.hidden) clearPad();
+          act.classList.toggle('ready',ready);
+        }
+      };
+      if (!enabled) return;
+      document.body.classList.add('touch');
+      tip.textContent = 'Стик слева — движение. Ладонь справа — действие.';
+      canvas.setAttribute('aria-label','Lazy Tale. Управление касаниями.');
+      function resetStick() {
+        move = null;
+        stick.style.transform = knob.style.transform = '';
+        stick.classList.remove('moving');
+      }
+      function clearPad() {
+        resetStick();
+        look = null;
+        for (const b of buttons.values()) b.classList.remove('pressed');
+        buttons.clear();
+      }
+      function cancelInput() {
+        clearPad();
+        if (send) send('reset');
+      }
+      function resize() {
+        cancelInput();
+        const portrait = innerHeight > innerWidth;
+        turn.hidden = !portrait;
+        if (state.portrait === portrait) return;
+        state.portrait = portrait;
+        pad.hidden = portrait || !state.playing;
+        if (send) send('portrait',portrait);
+      }
+      function moveStick(e) {
+        const dx = (e.clientX - move.x)/move.r, dy = (e.clientY - move.y)/move.r;
+        const length = Math.hypot(dx,dy), factor = 1/Math.max(1,length);
+        knob.style.transform = 'translate('+(dx*factor*move.r)+'px,'+(dy*factor*move.r)+'px)';
+        const strength = Math.min(1,Math.max(0,(length-.13)/.87));
+        send('move',dx*strength/(length||1),dy*strength/(length||1));
+      }
+      function start(e) {
+        e.preventDefault();
+        if (!send || pad.hidden || e.button !== 0) return;
+        pad.setPointerCapture(e.pointerId);
+        const button = e.target.closest('button');
+        if (button) {
+          if (button.classList.contains('pressed')) return;
+          buttons.set(e.pointerId,button);
+          button.classList.add('pressed');
+          send(button.id);
+        } else if (e.clientX < innerWidth*.46 && !move) {
+          const b = stick.getBoundingClientRect();
+          const cx = b.x+b.width/2, cy = b.y+b.height/2;
+          const floating = Math.hypot(e.clientX-cx,e.clientY-cy) > b.width*.56;
+          const x = floating ? e.clientX : cx, y = floating ? e.clientY : cy;
+          move = {id:e.pointerId,x,y,r:b.width*.32};
+          stick.style.transform = 'translate('+(x-cx)+'px,'+(y-cy)+'px)';
+          stick.classList.add('moving');
+          moveStick(e);
+        } else if (e.clientX >= innerWidth*.46 && !look) {
+          look = {id:e.pointerId,x:e.clientX,y:e.clientY};
+        }
+      }
+      function drag(e) {
+        if (move && move.id === e.pointerId) moveStick(e);
+        if (look && look.id === e.pointerId) {
+          const scale = 2*Math.PI/innerWidth;
+          send('look',(e.clientX-look.x)*scale,(e.clientY-look.y)*scale);
+          look.x=e.clientX; look.y=e.clientY;
+        }
+      }
+      function release(e) {
+        if (move && move.id === e.pointerId) { resetStick(); send('move',0,0); }
+        if (look && look.id === e.pointerId) look = null;
+        const button = buttons.get(e.pointerId);
+        if (button) { button.classList.remove('pressed'); buttons.delete(e.pointerId); }
+      }
+      pad.addEventListener('pointerdown',start);
+      pad.addEventListener('pointermove',drag);
+      for (const name of ['pointerup','pointercancel','lostpointercapture']) pad.addEventListener(name,release);
+      window.addEventListener('resize',resize);
+      window.addEventListener('blur',cancelInput);
+      window.addEventListener('pagehide',cancelInput);
+      document.addEventListener('visibilitychange',cancelInput);
+      resize();
+    })();
 
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
+    function displayProgress(loaded, length) {
+      if (!length || failed) return;
+      const pct = Math.min(100, Math.floor(100 * loaded / length));
+      progress.style.width = pct + '%';
+      message.textContent = pct >= 100 ? 'Запускаем игру…' : 'Загрузка игры · ' + pct + '%';
+    }
 
-		<script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1696952,"index.wasm":38057390},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
+    // Only used by the packaged static build. Each chunk is smaller than the host file limit.
+    async function downloadPart(part) {
+      // Re-fetch just the failed chunk, bypassing a potentially truncated cached reply.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const response = await fetch(part.src, {cache: attempt ? 'reload' : 'default'});
+          if (!response.ok) throw Error('HTTP ' + response.status + ' ' + part.src);
+          const data = await response.arrayBuffer();
+          if (data.byteLength !== part.bytes) throw Error('Incomplete file ' + part.src);
+          sizes.set(part.src, data.byteLength);
+          displayProgress([...sizes.values()].reduce((a,b) => a+b, 0), total);
+          return data;
+        } catch (error) {
+          if (attempt >= 2 || failed) throw error;
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        }
+      }
+    }
 
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+    async function downloadGameResource(file) {
+      if (!bundles || !Object.hasOwn(bundles, file)) return fetch(file);
+      // Godot also retries whole files. Keep the per-chunk retry budget across those calls.
+      if (failedBundles.has(file)) throw failedBundles.get(file);
+      const parts = await Promise.all(bundles[file].map(downloadPart)).catch(error => {
+        failedBundles.set(file, error);
+        throw error;
+      });
+      const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream, {headers:{'Content-Type':file.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}});
+    }
 
-	let initializing = true;
-	let statusMode = '';
+    function fail(title, explanation) {
+      if (failed) return;
+      failed = true;
+      message.textContent = title;
+      document.getElementById('bar').hidden = true;
+      tip.textContent = explanation;
+      retry.hidden = false;
+      retry.onclick = () => location.reload();
+    }
 
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
+    async function boot() {
+      const missing = Engine.getMissingFeatures({threads:false});
+      if (bundles && typeof DecompressionStream === 'undefined') missing.push('DecompressionStream');
+      if (missing.length) {
+        fail('Браузер не поддерживает игру', 'Откройте ссылку в актуальном браузере с поддержкой WebGL 2. Недоступно: ' + missing.join(', '));
+        return;
+      }
+      const engine = new Engine(config);
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+      const watchdog = setTimeout(() => fail('Загрузка затянулась', 'Проверьте соединение и попробуйте ещё раз.'), 180000);
+      try {
+        await engine.startGame({onProgress: (done, length) => {
+          if (!bundles) displayProgress(done, length);
+        }});
+        overlay.remove();
+        canvas.focus();
+      } finally {
+        clearTimeout(watchdog);
+      }
+    }
+    boot().catch(err => {
+      console.error(err);
+      fail('Не удалось загрузить игру', 'Проверьте соединение и обновите страницу. Если проблема повторится, попробуйте другой браузер.');
+    });
+  </script>
+</body>
 </html>
 
