@@ -18,7 +18,7 @@
     h1 {font-size:clamp(1.35rem,3vw,1.8rem); margin:1.2rem 0 .85rem; line-height:1.2; letter-spacing:-.03em}
     .bar {height:17px; overflow:hidden; border:3px solid; border-radius:11px 6px 12px 7px; transform:rotate(-.6deg)}
     #fill {height:100%; width:0; background:#efbc41; transition:width .15s linear}
-    #tip {color:#625d63; margin-top:1rem}
+    #tip {color:#514b52; margin:1rem auto 0; text-wrap:balance}
     #transfer {min-height:1.5em;margin:.55em 0 0;color:#625d63;font-variant-numeric:tabular-nums;font-size:.92rem}
     button {padding:.72rem 1.6rem; border:0; border-radius:24px; background:#201d20; color:white; font:inherit; font-weight:750; cursor:pointer}
     button:hover {background:#574355}
@@ -58,7 +58,7 @@
       border-radius:48% 52% 46% 51%;box-shadow:0 2px 0 1px #221c26b0}
     #stick.moving #knob {background:var(--gold)}
     @media (max-height:490px) {
-      #status img {height:27vh}
+      #status img {height:22vh}
       #status h1 {margin:.3em 0;font-size:1.16rem}
       #tip {margin:.55rem 0;font-size:.88rem}
       .bar {height:12px;border-width:2px}
@@ -66,14 +66,17 @@
   </style>
 </head>
 <body>
-  <canvas id="canvas" tabindex="0" aria-label="Lazy Tale. Стрелки или WASD — ходить, E — действие, I — Кармашки, Esc — меню."></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="Lazy Tale. Стрелки или WASD — ходить, пробел — прыгать, E — действие, I — Кармашки, Esc — открыть или закрыть меню."></canvas>
   <section id="status">
     <main>
       <img src="index.png" alt="">
       <h1 id="message" aria-live="polite">Загрузка игры…</h1>
       <div class="bar" id="bar" role="progressbar" aria-label="Загрузка игры" aria-valuenow="0"><div id="fill"></div></div>
       <p id="transfer"></p>
-      <p id="tip">Стрелки или WASD — движение · E — действие<br>I — Кармашки · Esc — меню</p>
+      <p id="tip">Стрелки или WASD — ходить · Пробел — прыгать<br>
+        E — действие · I — Кармашки<br>
+        Esc — открыть или закрыть меню<br>
+        Обзор в Шараге — мышь с зажатой левой кнопкой</p>
       <button id="retry" hidden>Повторить</button>
       <noscript>Для запуска игры нужен JavaScript.</noscript>
     </main>
@@ -104,8 +107,8 @@
   </div>
   <script src="index.js"></script>
   <script>
-    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10763880,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const bundles = {"index.wasm":[{"src":"409edccec51bdf28f1eb.bin","bytes":2097152},{"src":"0375bca43159b4938f1b.bin","bytes":2097152},{"src":"1b91acda2beb5cb54b9e.bin","bytes":2097152},{"src":"cbcb4691b70d9aa04437.bin","bytes":2097152},{"src":"8d0f47cb06c7f3196434.bin","bytes":1176011}],"index.pck":[{"src":"b95725546d126abf8124.bin","bytes":2097152},{"src":"4f08e8688c39f0d5b710.bin","bytes":2097152},{"src":"c03d74b8b11d8540f6fd.bin","bytes":2097152},{"src":"59a307c32fc86ec77bd4.bin","bytes":1148888}]};
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":10762728,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const bundles = {"index.wasm":[{"src":"409edccec51bdf28f1eb.bin","bytes":2097152},{"src":"0375bca43159b4938f1b.bin","bytes":2097152},{"src":"1b91acda2beb5cb54b9e.bin","bytes":2097152},{"src":"cbcb4691b70d9aa04437.bin","bytes":2097152},{"src":"8d0f47cb06c7f3196434.bin","bytes":1176011}],"index.pck":[{"src":"f53692c048e6ec6af710.bin","bytes":2097152},{"src":"a32aa779a94658528e5e.bin","bytes":2097152},{"src":"82076b127418079153a8.bin","bytes":2097152},{"src":"ec37b54eff23669380fa.bin","bytes":1147646}]};
     const tramFiles = {"tram_track_1.mp3":{"bytes":6153281,"parts":[{"src":"62ad7989b1907b09ceeb.bin","bytes":2097152},{"src":"c75f230fc5cb6c2a3a42.bin","bytes":2097152},{"src":"369655556601910200c9.bin","bytes":1899991}]},"tram_track_2.mp3":{"bytes":5788828,"parts":[{"src":"53698aa2832f274a3007.bin","bytes":2097152},{"src":"92fd16604563b2f5a769.bin","bytes":2097152},{"src":"24a604e435b6bb129767.bin","bytes":1593163}]},"tram_track_3.mp3":{"bytes":8719717,"parts":[{"src":"dac3d0f0422e806612e4.bin","bytes":2097152},{"src":"ead18425f81658c05cf9.bin","bytes":2097152},{"src":"6e951dca69910bef2889.bin","bytes":2097152},{"src":"6494c09b9306f12a3eab.bin","bytes":2097152},{"src":"9d96f47bac778d507c13.bin","bytes":304360}]}};
     const overlay = document.getElementById('status');
     const message = document.getElementById('message');
@@ -147,7 +150,7 @@
       };
       if (!enabled) return;
       document.body.classList.add('touch');
-      tip.textContent = 'Стик слева — движение. Ладонь справа — действие.';
+      tip.textContent = 'Стик — движение, ладонь — действие, стрелка — прыжок, рюкзак — Кармашки. Для обзора ведите пальцем справа. Чтобы снять паузу, коснитесь фона меню.';
       canvas.setAttribute('aria-label','Lazy Tale. Управление касаниями.');
       function resetStick() {
         move = null;
